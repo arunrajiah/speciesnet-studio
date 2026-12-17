@@ -109,6 +109,13 @@ Click **Select** in the gallery header to enter selection mode. Click thumbnails
 
 Click **Export** → choose **CSV** (one row per image, spreadsheet-compatible) or **JSON** (full prediction + review detail). The downloaded file includes filename, top label, confidence, review status, override label, reviewer note, and reviewer name.
 
+For publishing to GBIF, choose **Camtrap DP**. You get a zip with `datapackage.json` and three tables (deployments, media, observations) in the [Camtrap DP 1.0.1](https://camtrap-dp.tdwg.org) standard:
+
+- Each camera folder (the folder an image sits in) becomes one deployment. Its location is the average GPS of its images, or the latitude and longitude you type for folders without GPS, rounded to about 1 km. Folders with neither are left out.
+- Every image gets a media row whose `filePath` is relative to the collection folder, so keep the zip next to the images or upload them with it.
+- Every image with a prediction gets one observation. Confirmed and corrected images are classified by `human` (the reviewer's name), the rest by `machine` (SpeciesNet, with its confidence). The review status is in `observationTags`.
+- Studio does not know the study design, so `project.samplingDesign` is `opportunistic`. Check it, and add a licence, before publishing.
+
 ---
 
 ## Multi-user deployment with PostgreSQL

@@ -86,13 +86,18 @@ def parse_label(label: str) -> dict[str, str] | None:
     return {"vernacularName": label, "taxonRank": "unranked"}
 
 
-def _offset(opt: WdxOptions) -> timezone:
-    if opt.utc_offset:
-        sign = -1 if opt.utc_offset.startswith("-") else 1
-        hh, _, mm = opt.utc_offset.lstrip("+-").partition(":")
+def parse_offset(utc_offset: str | None) -> timezone:
+    """A camera clock offset such as "+05:30" as a timezone; None means this machine's offset."""
+    if utc_offset:
+        sign = -1 if utc_offset.startswith("-") else 1
+        hh, _, mm = utc_offset.lstrip("+-").partition(":")
         return timezone(sign * timedelta(hours=int(hh), minutes=int(mm or 0)))
     local = datetime.now().astimezone().tzinfo
     return local if isinstance(local, timezone) else UTC
+
+
+def _offset(opt: WdxOptions) -> timezone:
+    return parse_offset(opt.utc_offset)
 
 
 def build_events(
