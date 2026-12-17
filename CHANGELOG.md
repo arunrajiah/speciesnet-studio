@@ -7,13 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-- WildNetwork is now Wildlife Network, at wlnw.org: the Export tab, messages and default upload address use the new name and domain. Saved settings that point at the old address move to the new one automatically (the old address still accepts uploads).
+## [0.5.0] - 2026-12-17
 
 ### Added
-- Saved WildNetwork settings (`GET`/`PUT /api/settings/wildnetwork`): the key, location and clock offset are remembered, so sending is one click; the key is never returned by the API.
-- Automatic sending: when switched on, every review decision (single, batch or auto-approve) is sent to WildNetwork in the background with the saved settings.
-- WDX export (`format=wdx`, NDJSON) and **Send to WildNetwork** (`POST /api/collections/{id}/send-wdx`): reviewed results go to the open WildNetwork map with the review decision, the bounding box and the model pipeline. Blank, human and vehicle images are never included; locations are rounded to about 1 km; the API key is never stored.
+
+- **WDX export** (`format=wdx`, NDJSON) and **Send to Wildlife Network** (`POST /api/collections/{id}/send-wdx`): reviewed results go to the open Wildlife Network map at wlnw.org with the review decision, the bounding box and the model pipeline. Blank, human and vehicle images are never included, locations are rounded to about 1 km.
+- **Saved Wildlife Network settings** (`GET`/`PUT /api/settings/wildnetwork`): the key, location and clock offset are remembered, so sending is one click. The key is never returned by the API.
+- **Automatic sending**: when switched on, every review decision (single, batch or auto-approve) is sent to Wildlife Network in the background with the saved settings.
+
+### Changed
+
+- WildNetwork is now Wildlife Network, at wlnw.org. The Export tab, messages and default upload address use the new name and domain. Saved settings that point at the old address move to the new one automatically (the old address still accepts uploads).
+- SpeciesNet inference needs Python 3.11 or 3.12 (`requires-python = ">=3.11,<3.13"`).
+
+### Fixed
+
+- SpeciesNet runs again: ml-dtypes 0.5.4 fixes `module 'ml_dtypes' has no attribute 'float4_e2m1fn'` when the model loads.
+- Both Docker images include the OpenCV system libraries (`libgl1`, `libglib2.0-0`) that SpeciesNet's detector needs.
+- The backend image starts again: dependencies install into the system Python and the uv version is pinned.
+
+### Security
+
+- Updated Pillow, Starlette, urllib3, GitPython, torch and React Router to versions without known vulnerabilities.
+
+## [0.4.0] - 2026-06-13
+
+### Added
+
+- **iNaturalist species lookup**: the label picker in review shows the collection's own labels first, then live species suggestions from iNaturalist with the scientific name beside each.
+- **Wildlife Insights CSV export** (`format=wi-csv`): a third tab in the Export dialog.
+- **Date range filter**: From and To dates in the filter sidebar (`captured_after` / `captured_before` on `GET /api/collections/{id}/items`), kept in the URL like the other filters.
+- **Auto-review of blank frames**: `include_blank_labels` approves blank, human and vehicle frames whatever their confidence.
+
+### Fixed
+
+- Auto-review records the reviewer's name on every approved item and checks that the minimum confidence is valid.
+- Auto-review no longer skipped all wildlife when blank labels were used as a filter.
+- Dragging the auto-review confidence slider no longer sends a preview request on every tick.
+- Batch review checks all items in one query instead of one per item.
 
 ## [0.3.0] — 2026-05-01
 
@@ -121,7 +152,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `StaticFiles` mount uses `check_dir=False` so tests pass before data directories are created
 
-[Unreleased]: https://github.com/arunrajiah/speciesnet-studio/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/arunrajiah/speciesnet-studio/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/arunrajiah/speciesnet-studio/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/arunrajiah/speciesnet-studio/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/arunrajiah/speciesnet-studio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/arunrajiah/speciesnet-studio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/arunrajiah/speciesnet-studio/releases/tag/v0.1.0
