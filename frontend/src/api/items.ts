@@ -8,9 +8,10 @@ import type {
   ItemRead,
   ReviewRecord,
   ReviewStatus,
+  SequenceRead,
 } from '../types/item'
 
-export function listItems(collectionId: number, filters?: ItemFilters): Promise<ItemRead[]> {
+function filterParams(filters?: ItemFilters): URLSearchParams {
   const params = new URLSearchParams()
   if (filters?.label) params.set('label', filters.label)
   if (filters?.min_conf !== undefined) params.set('min_conf', String(filters.min_conf))
@@ -19,8 +20,23 @@ export function listItems(collectionId: number, filters?: ItemFilters): Promise<
   if (filters?.q) params.set('q', filters.q)
   if (filters?.captured_after) params.set('captured_after', filters.captured_after)
   if (filters?.captured_before) params.set('captured_before', filters.captured_before)
-  const qs = params.toString()
+  return params
+}
+
+export function listItems(collectionId: number, filters?: ItemFilters): Promise<ItemRead[]> {
+  const qs = filterParams(filters).toString()
   return apiFetch<ItemRead[]>(`/collections/${collectionId}/items${qs ? `?${qs}` : ''}`)
+}
+
+/** Images grouped into bursts. A burst is returned whole when any of its images matches. */
+export function listSequences(
+  collectionId: number,
+  filters: ItemFilters | undefined,
+  gapSeconds: number,
+): Promise<SequenceRead[]> {
+  const params = filterParams(filters)
+  params.set('gap_seconds', String(gapSeconds))
+  return apiFetch<SequenceRead[]>(`/collections/${collectionId}/sequences?${params.toString()}`)
 }
 
 export function getItem(itemId: number): Promise<ItemDetail> {

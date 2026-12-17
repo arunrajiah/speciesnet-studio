@@ -140,6 +140,7 @@ def list_items(
                 "top_label": top_label,
                 "top_confidence": top_confidence,
                 "review_status": review_status,
+                "captured_at": item.captured_at.isoformat() if item.captured_at else None,
                 "latitude": item.latitude,
                 "longitude": item.longitude,
             }

@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CheckSquare, ImageIcon, LayoutGrid, Map, Play } from 'lucide-react'
-import { lazy, Suspense, useState } from 'react'
+import { ArrowLeft, CheckSquare, ImageIcon, Layers, LayoutGrid, Map, Play } from 'lucide-react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getCollection } from '../api/collections'
 import { startInference } from '../api/inference'
-import { batchReview, listItems, listLabels } from '../api/items'
+import { batchReview, listItems, listLabels, listSequences } from '../api/items'
 import { AutoReviewDialog } from '../components/AutoReviewDialog'
 import { ExportDialog } from '../components/ExportDialog'
 import { FilterSidebar } from '../components/FilterSidebar'
@@ -12,13 +12,21 @@ import { Gallery } from '../components/Gallery'
 import { ImportPredictionsDialog } from '../components/ImportPredictionsDialog'
 import { InferenceProgressDialog } from '../components/InferenceProgressDialog'
 import { ReviewerNameDialog } from '../components/ReviewerNameDialog'
+import { SequenceDialog } from '../components/SequenceDialog'
 import { StatsBar } from '../components/StatsBar'
 import { useFilterParams } from '../hooks/useFilterParams'
 import { useReviewerName } from '../hooks/useReviewerName'
-import type { ItemRead } from '../types/item'
+import type { ItemRead, SequenceRead } from '../types/item'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+
+const BURST_GAPS = [
+  { seconds: 30, label: '30 s' },
+  { seconds: 60, label: '1 min' },
+  { seconds: 120, label: '2 min' },
+  { seconds: 300, label: '5 min' },
+]
 
 const MapView = lazy(() => import('../components/MapView').then((m) => ({ default: m.MapView })))
 
@@ -34,6 +42,9 @@ export default function CollectionDetail() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [viewMode, setViewMode] = useState<'gallery' | 'map'>('gallery')
   const [reviewerName] = useReviewerName()
+  const [groupBursts, setGroupBursts] = useState(false)
+  const [burstGap, setBurstGap] = useState(60)
+  const [openSequenceId, setOpenSequenceId] = useState<string | null>(null)
 
   const { data: collection, isLoading, isError } = useQuery({
     queryKey: ['collections', collectionId],
@@ -41,11 +52,42 @@ export default function CollectionDetail() {
     enabled: !isNaN(collectionId),
   })
 
+  const hasItems = !isNaN(collectionId) && !!collection && collection.item_count > 0
+
   const { data: items = [] } = useQuery({
     queryKey: ['items', collectionId, filters],
     queryFn: () => listItems(collectionId, filters),
-    enabled: !isNaN(collectionId) && !!collection && collection.item_count > 0,
+    enabled: hasItems && !groupBursts,
   })
+
+  const { data: sequences = [] } = useQuery({
+    queryKey: ['sequences', collectionId, filters, burstGap],
+    queryFn: () => listSequences(collectionId, filters, burstGap),
+    enabled: hasItems && groupBursts,
+  })
+
+  // In burst mode the gallery shows one cover photo per burst, carrying the burst's
+  // summary label and status. A burst counts as reviewed only when every photo is.
+  const bursts = useMemo(() => {
+    const byCover = new globalThis.Map<number, SequenceRead>()
+    const covers: ItemRead[] = []
+    const counts = new globalThis.Map<number, number>()
+    for (const seq of sequences) {
+      const cover = seq.items.find((i) => i.id === seq.cover_id) ?? seq.items[0]
+      if (!cover) continue
+      byCover.set(cover.id, seq)
+      counts.set(cover.id, seq.item_count)
+      covers.push({
+        ...cover,
+        top_label: seq.top_label,
+        top_confidence: seq.top_confidence,
+        review_status: seq.review_status === 'mixed' ? 'unreviewed' : seq.review_status,
+      })
+    }
+    return { byCover, covers, counts }
+  }, [sequences])
+
+  const openSequence = sequences.find((s) => s.id === openSequenceId) ?? null
 
   const { data: labels = [] } = useQuery({
     queryKey: ['labels', collectionId],
@@ -66,6 +108,7 @@ export default function CollectionDetail() {
       batchReview(Array.from(selectedIds), { ...vars, reviewer_name: reviewerName || undefined }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['items', collectionId] })
+      queryClient.invalidateQueries({ queryKey: ['sequences', collectionId] })
       queryClient.invalidateQueries({ queryKey: ['stats', collectionId] })
       setSelectedIds(new Set())
     },
@@ -77,20 +120,36 @@ export default function CollectionDetail() {
     queryClient.invalidateQueries({ queryKey: ['items', collectionId] })
   }
 
-  const handleItemClick = (item: ItemRead) => {
-    navigate(`/collections/${collectionId}/items/${item.id}`)
+  const openItem = (itemId: number) => {
+    navigate(`/collections/${collectionId}/items/${itemId}`)
   }
 
+  const handleItemClick = (item: ItemRead) => {
+    const seq = groupBursts ? bursts.byCover.get(item.id) : undefined
+    if (seq && seq.item_count > 1) {
+      setOpenSequenceId(seq.id)
+    } else {
+      openItem(item.id)
+    }
+  }
+
+  // Selecting a burst's cover selects every photo in the burst.
   const handleToggleSelect = (id: number) => {
+    const ids = (groupBursts && bursts.byCover.get(id)?.items.map((i) => i.id)) || [id]
     setSelectedIds((prev) => {
       const next = new Set(prev)
-      if (next.has(id)) {
-        next.delete(id)
-      } else {
-        next.add(id)
+      const selecting = !next.has(id)
+      for (const i of ids) {
+        if (selecting) next.add(i)
+        else next.delete(i)
       }
       return next
     })
+  }
+
+  const handleToggleBursts = () => {
+    setGroupBursts((prev) => !prev)
+    setSelectedIds(new Set())
   }
 
   const handleToggleSelectionMode = () => {
@@ -179,6 +238,34 @@ export default function CollectionDetail() {
           </Button>
         </div>
 
+        {viewMode === 'gallery' && (
+          <div className="flex items-center gap-1 shrink-0">
+            <Button
+              variant={groupBursts ? 'secondary' : 'outline'}
+              onClick={handleToggleBursts}
+              aria-pressed={groupBursts}
+              title="Group photos from the same camera taken close together"
+            >
+              <Layers className="mr-2 h-4 w-4" aria-hidden="true" />
+              Bursts
+            </Button>
+            {groupBursts && (
+              <select
+                className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                value={burstGap}
+                onChange={(e) => setBurstGap(Number(e.target.value))}
+                aria-label="Start a new burst after a gap of"
+                title="Start a new burst after a gap of"
+              >
+                {BURST_GAPS.map((g) => (
+                  <option key={g.seconds} value={g.seconds}>
+                    {g.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
         <ImportPredictionsDialog collectionId={collectionId} />
         <AutoReviewDialog collectionId={collectionId} />
         <ExportDialog collectionId={collectionId} collectionName={collection.name} />
@@ -217,7 +304,7 @@ export default function CollectionDetail() {
           {selectionMode && (
             <div className="flex items-center gap-3 border-b bg-background px-4 py-2 sticky top-0 z-10">
               <span className="text-sm font-medium">
-                {selectedIds.size} selected
+                {selectedIds.size} {groupBursts ? 'photos ' : ''}selected
               </span>
               <Button
                 size="sm"
@@ -256,11 +343,12 @@ export default function CollectionDetail() {
             ) : viewMode === 'gallery' ? (
               <div className="h-full overflow-hidden p-4">
                 <Gallery
-                  items={items}
+                  items={groupBursts ? bursts.covers : items}
                   onItemClick={handleItemClick}
                   selectionMode={selectionMode}
                   selectedIds={selectedIds}
                   onToggleSelect={handleToggleSelect}
+                  burstCounts={groupBursts ? bursts.counts : undefined}
                 />
               </div>
             ) : (
@@ -271,6 +359,13 @@ export default function CollectionDetail() {
           </div>
         </div>
       </div>
+
+      <SequenceDialog
+        collectionId={collectionId}
+        sequence={openSequence}
+        onClose={() => setOpenSequenceId(null)}
+        onOpenItem={openItem}
+      />
 
       {jobId && (
         <InferenceProgressDialog

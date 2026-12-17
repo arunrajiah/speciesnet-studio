@@ -51,6 +51,7 @@ Camera trap programs routinely produce millions of images per season. Google's S
 - Keyboard-driven review: **A** approve · **O** override · **R** flag · **B** clear · **← →** navigate
 - Sidebar filters: species, confidence range, review status, filename search
 - Filter state synced to URL (bookmarkable, shareable)
+- **Bursts:** group photos from the same camera taken close together, then approve, flag or set the species for the whole burst at once
 
 ### Export
 - Download results as **CSV**, **JSON** or a **Wildlife Insights** CSV per collection
