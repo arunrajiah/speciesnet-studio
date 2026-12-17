@@ -9,6 +9,8 @@ interface GalleryProps {
   selectionMode: boolean
   selectedIds: Set<number>
   onToggleSelect: (id: number) => void
+  /** Number of photos in each burst, by cover image id, when bursts are grouped. */
+  burstCounts?: Map<number, number>
 }
 
 const CELL_SIZE = 220
@@ -22,7 +24,14 @@ function confidenceColor(label: string | null, conf: number | null): string {
   return 'bg-red-500'
 }
 
-export function Gallery({ items, onItemClick, selectionMode, selectedIds, onToggleSelect }: GalleryProps) {
+export function Gallery({
+  items,
+  onItemClick,
+  selectionMode,
+  selectedIds,
+  onToggleSelect,
+  burstCounts,
+}: GalleryProps) {
   const containerRef = useRef<HTMLDivElement>(null)
 
   const columnCount = useColumnCount(containerRef)
@@ -77,6 +86,7 @@ export function Gallery({ items, onItemClick, selectionMode, selectedIds, onTogg
                   selectionMode={selectionMode}
                   selected={selectedIds.has(item.id)}
                   onToggleSelect={onToggleSelect}
+                  burstCount={burstCounts?.get(item.id)}
                 />
               ))}
               {/* fill empty slots in last row */}
@@ -98,9 +108,17 @@ interface GalleryCellProps {
   selectionMode: boolean
   selected: boolean
   onToggleSelect: (id: number) => void
+  burstCount?: number
 }
 
-function GalleryCell({ item, onClick, selectionMode, selected, onToggleSelect }: GalleryCellProps) {
+function GalleryCell({
+  item,
+  onClick,
+  selectionMode,
+  selected,
+  onToggleSelect,
+  burstCount,
+}: GalleryCellProps) {
   const badgeColor = confidenceColor(item.top_label, item.top_confidence)
   const confText =
     item.top_confidence !== null ? `${Math.round(item.top_confidence * 100)}%` : '—'
@@ -122,6 +140,7 @@ function GalleryCell({ item, onClick, selectionMode, selected, onToggleSelect }:
       }`}
       style={{ width: CELL_SIZE, height: CELL_SIZE, flexShrink: 0 }}
       aria-pressed={selectionMode ? selected : undefined}
+      aria-label={burstCount && burstCount > 1 ? `Burst of ${burstCount} photos, ${item.top_label ?? 'unknown'}` : undefined}
     >
       {item.thumbnail_url ? (
         <img
@@ -146,6 +165,17 @@ function GalleryCell({ item, onClick, selectionMode, selected, onToggleSelect }:
             aria-label={`Select ${item.filename}`}
             className="bg-white/90 shadow"
           />
+        </div>
+      )}
+
+      {/* burst size */}
+      {burstCount !== undefined && burstCount > 1 && (
+        <div
+          className={`absolute top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white ${
+            selectionMode ? 'left-8' : 'left-1.5'
+          }`}
+        >
+          {burstCount} photos
         </div>
       )}
 
