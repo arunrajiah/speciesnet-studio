@@ -1,10 +1,12 @@
-export type ExportFormat = 'csv' | 'json' | 'wi-csv' | 'wdx'
+export type ExportFormat = 'csv' | 'json' | 'wi-csv' | 'wdx' | 'camtrap-dp'
 
 export interface WdxParams {
   latitude?: number
   longitude?: number
   utcOffset?: string
   reviewedOnly: boolean
+  /** Camtrap DP only: the person or organisation publishing the package. */
+  contributor?: string
 }
 
 function wdxQuery(p: WdxParams): string {
@@ -12,26 +14,39 @@ function wdxQuery(p: WdxParams): string {
   if (p.latitude !== undefined) q.set('latitude', String(p.latitude))
   if (p.longitude !== undefined) q.set('longitude', String(p.longitude))
   if (p.utcOffset) q.set('utc_offset', p.utcOffset)
+  if (p.contributor) q.set('contributor', p.contributor)
   return `&${q}`
 }
 
+/** Formats that take a location, a camera clock offset and "reviewed images only". */
+export function takesLocation(format: ExportFormat): boolean {
+  return format === 'wdx' || format === 'camtrap-dp'
+}
+
+const FILE_SUFFIX: Record<ExportFormat, string> = {
+  csv: '.csv',
+  json: '.json',
+  'wi-csv': '_wildlife_insights.csv',
+  wdx: '.wdx.ndjson',
+  'camtrap-dp': '_camtrap_dp.zip',
+}
+
 export function exportUrl(collectionId: number, format: ExportFormat, wdx?: WdxParams): string {
-  return `/api/collections/${collectionId}/export?format=${format}${format === 'wdx' && wdx ? wdxQuery(wdx) : ''}`
+  return `/api/collections/${collectionId}/export?format=${format}${takesLocation(format) && wdx ? wdxQuery(wdx) : ''}`
 }
 
 export async function triggerDownload(collectionId: number, format: ExportFormat, wdx?: WdxParams): Promise<void> {
   const url = exportUrl(collectionId, format, wdx)
   const res = await fetch(url)
-  if (!res.ok) throw new Error(`Export failed: ${res.statusText}`)
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(body.detail ?? `Export failed: ${res.statusText}`)
+  }
   const blob = await res.blob()
   const objectUrl = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = objectUrl
-  const name =
-    format === 'wdx'
-      ? `collection_${collectionId}.wdx.ndjson`
-      : `collection_${collectionId}${format === 'wi-csv' ? '_wildlife_insights' : ''}.${format === 'json' ? 'json' : 'csv'}`
-  a.download = name
+  a.download = `collection_${collectionId}${FILE_SUFFIX[format]}`
   a.click()
   URL.revokeObjectURL(objectUrl)
 }

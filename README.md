@@ -54,6 +54,7 @@ Camera trap programs routinely produce millions of images per season. Google's S
 
 ### Export
 - Download results as **CSV**, **JSON** or a **Wildlife Insights** CSV per collection
+- **Camtrap DP for GBIF:** download a [Camtrap DP](https://camtrap-dp.tdwg.org) data package (zip with `datapackage.json` and deployments, media and observations tables), the camera-trap standard that GBIF and other biodiversity databases read. Each camera folder becomes a deployment; reviewed images carry the reviewer's identification, the rest SpeciesNet's
 - **Share with Wildlife Network:** export reviewed results as [WDX](https://github.com/arunrajiah/wildlife-detection-exchange) events, or send them straight to the open [Wildlife Network](https://wlnw.org) map from the Export dialog (see [Sharing with Wildlife Network](#sharing-with-wildnetwork))
 
 ---
