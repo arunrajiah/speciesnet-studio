@@ -125,10 +125,12 @@ jobs:
         id: find-pr
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Passed through the environment, never pasted into the script: a branch name is chosen by whoever opens the PR.
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           PR=$(gh pr list \
-            --repo "${{ github.repository }}" \
-            --head "${{ github.event.workflow_run.head_branch }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --head "$HEAD_BRANCH" \
             --state open \
             --json number \
             --jq '.[0].number // empty')
