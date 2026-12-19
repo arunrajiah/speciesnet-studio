@@ -140,9 +140,10 @@ jobs:
         if: steps.find-pr.outputs.pr != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.find-pr.outputs.pr }}
         run: |
-          gh pr comment "${{ steps.find-pr.outputs.pr }}" \
-            --repo "${{ github.repository }}" \
+          gh pr comment "$PR_NUMBER" \
+            --repo "$GITHUB_REPOSITORY" \
             --body "✅ **All automated checks passed** (lint · typecheck · tests · build).
 
           This PR is ready for maintainer review — @arunrajiah will take a look."
