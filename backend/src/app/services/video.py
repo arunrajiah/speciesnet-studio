@@ -91,10 +91,12 @@ def parse_probe(data: dict[str, Any]) -> VideoInfo:
 
     duration: float | None = None
     for source in (fmt.get("duration"), stream.get("duration")):
+        if not isinstance(source, str | int | float):
+            continue
         try:
             duration = float(source)
             break
-        except (TypeError, ValueError):
+        except ValueError:
             continue
 
     created = _parse_created((fmt.get("tags") or {}).get("creation_time")) or _parse_created(
