@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-17
+## [0.5.0] - 2026-12-21
 
 ### Added
 
 - **WDX export** (`format=wdx`, NDJSON) and **Send to Wildlife Network** (`POST /api/collections/{id}/send-wdx`): reviewed results go to the open Wildlife Network map at wlnw.org with the review decision, the bounding box and the model pipeline. Blank, human and vehicle images are never included, locations are rounded to about 1 km.
 - **Saved Wildlife Network settings** (`GET`/`PUT /api/settings/wildnetwork`): the key, location and clock offset are remembered, so sending is one click. The key is never returned by the API.
 - **Automatic sending**: when switched on, every review decision (single, batch or auto-approve) is sent to Wildlife Network in the background with the saved settings.
+- **Camtrap DP export** (`format=camtrap-dp`): a Camtrap DP 1.0.1 data package (zip) for GBIF and other biodiversity databases, with one deployment per camera folder, one row per image and one observation per image. The Export dialog asks who publishes the package and which licence applies (CC BY 4.0, CC0 or CC BY-NC 4.0).
+- **Burst review**: photos a camera took within a minute of each other are grouped into a burst (`GET /api/collections/{id}/sequences`) and can be approved, flagged or given one species together. A species set for a burst goes to its animal photos only; blank, human and vehicle photos keep their own label.
 
 ### Changed
 
@@ -29,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - Updated Pillow, Starlette, urllib3, GitPython, torch and React Router to versions without known vulnerabilities.
+- Updated the frontend build tools (Vite, PostCSS, cross-spawn and others) and regenerated the lockfile, which leaves no open Dependabot alerts.
 
 ## [0.4.0] - 2026-06-13
 
