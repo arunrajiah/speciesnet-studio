@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getItem, listItems } from '../api/items'
 import { BoundingBoxOverlay } from '../components/BoundingBoxOverlay'
 import { ReviewControls } from '../components/ReviewControls'
+import { formatClipTime } from '../lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 
@@ -134,6 +135,14 @@ export default function ItemDetail() {
               Metadata
             </h2>
             <dl className="space-y-1 text-sm">
+              {item.clip_name && (
+                <>
+                  <dt className="text-muted-foreground">From video</dt>
+                  <dd>
+                    {item.clip_name} at {formatClipTime(item.clip_time)}
+                  </dd>
+                </>
+              )}
               {item.captured_at && (
                 <>
                   <dt className="text-muted-foreground">Captured</dt>

@@ -26,6 +26,7 @@ services:
       - DATABASE_URL=sqlite:///./data/app.db
       - IMAGES_DIR=./data/images
       - THUMBS_DIR=./data/thumbs
+      - FRAMES_DIR=./data/frames
       - PREDICTIONS_DIR=./data/predictions
     restart: unless-stopped
     healthcheck:

@@ -16,15 +16,26 @@ router = APIRouter(prefix="/api", tags=["items"])
 
 _IMAGES_DIR = Path(os.environ.get("IMAGES_DIR", "./data/images")).resolve()
 _THUMBS_DIR = Path(os.environ.get("THUMBS_DIR", "./data/thumbs")).resolve()
+_FRAMES_DIR = Path(os.environ.get("FRAMES_DIR", "./data/frames")).resolve()
 
 
 def _image_url(path: str) -> str:
     """Return a URL for a full-res image, preserving subdirectory structure."""
-    try:
-        rel = Path(path).resolve().relative_to(_IMAGES_DIR)
-        return f"/images/{rel.as_posix()}"
-    except ValueError:
-        return f"/images/{os.path.basename(path)}"
+    resolved = Path(path).resolve()
+    for root, prefix in ((_IMAGES_DIR, "/images"), (_FRAMES_DIR, "/frames")):
+        try:
+            return f"{prefix}/{resolved.relative_to(root).as_posix()}"
+        except ValueError:
+            continue
+    return f"/images/{os.path.basename(path)}"
+
+
+def _clip_fields(item: Item) -> dict[str, object]:
+    """Which video clip a frame came from, and when in the clip; empty for photos."""
+    return {
+        "clip_name": os.path.basename(item.clip_path) if item.clip_path else None,
+        "clip_time": item.clip_time,
+    }
 
 
 def _thumb_url(path: str) -> str:
@@ -143,6 +154,7 @@ def list_items(
                 "captured_at": item.captured_at.isoformat() if item.captured_at else None,
                 "latitude": item.latitude,
                 "longitude": item.longitude,
+                **_clip_fields(item),
             }
         )
 
@@ -179,6 +191,7 @@ def get_item(item_id: int, session: Session = Depends(get_session)) -> dict[str,
         "longitude": item.longitude,
         "width": item.width,
         "height": item.height,
+        **_clip_fields(item),
         "predictions": [
             {
                 "label": p.label,

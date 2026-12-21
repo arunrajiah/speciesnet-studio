@@ -1,4 +1,5 @@
 from collections import Counter
+from pathlib import PurePath
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
@@ -57,6 +58,9 @@ def list_sequences(
 ) -> list[dict[str, object]]:
     """Return the collection's images grouped into bursts from the same camera.
 
+    Frames from a video clip come back as one sequence per clip, with ``clip`` set to
+    the clip's file name.
+
     Takes the same filters as the items list. A sequence is returned, with all of its
     images, when at least one of its images matches the filters, so a burst is never
     split by a filter.
@@ -87,7 +91,11 @@ def list_sequences(
     row_by_id = {r["id"]: r for r in all_rows}
 
     items = session.exec(select(Item).where(Item.collection_id == collection_id)).all()
-    frames = [Frame(i.id, i.path, i.captured_at) for i in items if i.id is not None]
+    frames = [
+        Frame(i.id, i.path, i.captured_at, i.clip_path, i.clip_time)
+        for i in items
+        if i.id is not None
+    ]
 
     result: list[dict[str, object]] = []
     for seq in group_sequences(frames, collection.source_folder, gap_seconds):
@@ -107,6 +115,7 @@ def list_sequences(
             {
                 "id": seq.id,
                 "camera": seq.camera,
+                "clip": PurePath(seq.clip_path).name if seq.clip_path else None,
                 "start": seq.start.isoformat() if seq.start else None,
                 "end": seq.end.isoformat() if seq.end else None,
                 "item_count": len(rows),

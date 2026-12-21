@@ -3,6 +3,7 @@ import { Check, Flag, Pencil } from 'lucide-react'
 import { useId, useState } from 'react'
 import { batchReview, listLabels } from '../api/items'
 import { useReviewerName } from '../hooks/useReviewerName'
+import { formatClipTime } from '../lib/utils'
 import type { ReviewStatus, SequenceRead } from '../types/item'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -95,11 +96,16 @@ export function SequenceDialog({ collectionId, sequence, onClose, onOpenItem }: 
           <>
             <DialogHeader>
               <DialogTitle>
-                Burst of {count} photo{count !== 1 ? 's' : ''}
+                {sequence.clip
+                  ? `Video clip ${sequence.clip}`
+                  : `Burst of ${count} photo${count !== 1 ? 's' : ''}`}
               </DialogTitle>
               <DialogDescription>
                 Camera {sequence.camera === '.' ? '(top folder)' : sequence.camera},{' '}
-                {timeRange(sequence)}. Approve and Flag apply to every photo in the burst.
+                {timeRange(sequence)}.{' '}
+                {sequence.clip
+                  ? `${count} frame${count !== 1 ? 's' : ''} taken from the clip. Approve and Flag apply to every frame.`
+                  : 'Approve and Flag apply to every photo in the burst.'}
               </DialogDescription>
             </DialogHeader>
 
@@ -133,6 +139,11 @@ export function SequenceDialog({ collectionId, sequence, onClose, onOpenItem }: 
                   ) : (
                     <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
                       No image
+                    </div>
+                  )}
+                  {item.clip_name && (
+                    <div className="absolute left-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-white">
+                      {formatClipTime(item.clip_time)}
                     </div>
                   )}
                   <div className="absolute bottom-1 left-1 right-1 flex justify-between rounded bg-black/70 px-1.5 py-0.5 text-xs text-white">

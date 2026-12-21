@@ -12,6 +12,7 @@ from app.adapters.subprocess_adapter import SubprocessAdapter
 from app.config import load_config
 from app.db import engine, get_session
 from app.repositories.collections import get_collection
+from app.services.ingestion import frames_dir_for
 from app.services.jobs import create_job, get_job, update_job
 from app.services.results_parser import parse_predictions_json, persist_predictions
 
@@ -20,6 +21,13 @@ PREDICTIONS_DIR = os.environ.get("PREDICTIONS_DIR", "./data/predictions")
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["inference"])
+
+
+def _has_images(folder: str) -> bool:
+    """Return True when *folder* exists and holds at least one JPEG."""
+    if not os.path.isdir(folder):
+        return False
+    return any(name.lower().endswith(".jpg") for name in os.listdir(folder))
 
 
 def _run_inference_task(job_id: str, collection_id: int, folder: str) -> None:
@@ -61,21 +69,29 @@ def _run_inference_task(job_id: str, collection_id: int, folder: str) -> None:
             total=progress.get("total", 0),
         )
 
+    # Frames taken from video clips live outside the source folder, so they get a
+    # second pass of the same adapter.
+    frames_dir = frames_dir_for(collection_id)
+    passes = [(folder, output_json)]
+    if _has_images(frames_dir):
+        passes.append((frames_dir, os.path.join(PREDICTIONS_DIR, f"job_{job_id}_frames.json")))
+
     try:
-        # Write an empty predictions file so the parser has something to read
-        # even if the adapter doesn't write one (e.g. the placeholder echo command)
-        if not os.path.exists(output_json):
-            with open(output_json, "w") as fh:
-                json.dump({"predictions": []}, fh)
+        for pass_folder, pass_json in passes:
+            # Write an empty predictions file so the parser has something to read
+            # even if the adapter doesn't write one (e.g. the placeholder echo command)
+            if not os.path.exists(pass_json):
+                with open(pass_json, "w") as fh:
+                    json.dump({"predictions": []}, fh)
 
-        adapter.run(folder, output_json, on_progress)
+            adapter.run(pass_folder, pass_json, on_progress)
 
-        update_job(job_id, stage="parsing")
-        parsed = parse_predictions_json(output_json)
+            update_job(job_id, stage="parsing")
+            parsed = parse_predictions_json(pass_json)
 
-        update_job(job_id, stage="persisting")
-        with Session(engine) as session:
-            persist_predictions(session, collection_id, parsed)
+            update_job(job_id, stage="persisting")
+            with Session(engine) as session:
+                persist_predictions(session, collection_id, parsed)
 
         update_job(
             job_id,

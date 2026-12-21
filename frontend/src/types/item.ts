@@ -10,12 +10,17 @@ export interface ItemRead {
   captured_at: string | null
   latitude: number | null
   longitude: number | null
+  /** Video clip this frame was taken from, and seconds into the clip; null for photos. */
+  clip_name: string | null
+  clip_time: number | null
 }
 
 /** Photos from one camera taken close together, reviewed as one burst. */
 export interface SequenceRead {
   id: string
   camera: string
+  /** File name of the video clip, when the sequence is a clip's frames. */
+  clip: string | null
   start: string | null
   end: string | null
   item_count: number
@@ -50,6 +55,8 @@ export interface ItemDetail {
   longitude: number | null
   width: number | null
   height: number | null
+  clip_name: string | null
+  clip_time: number | null
   predictions: PredictionDetail[]
   review: ReviewDetail | null
 }

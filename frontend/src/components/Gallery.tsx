@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { formatClipTime } from '../lib/utils'
 import type { ItemRead } from '../types/item'
 import { Checkbox } from '@/components/ui/checkbox'
 
@@ -111,6 +112,16 @@ interface GalleryCellProps {
   burstCount?: number
 }
 
+/** Corner label: burst size, clip size, or where in its clip a frame was taken. */
+function cornerLabel(item: ItemRead, burstCount: number | undefined): string | null {
+  if (item.clip_name) {
+    if (burstCount !== undefined) return `Clip, ${burstCount} frame${burstCount !== 1 ? 's' : ''}`
+    return `Video ${formatClipTime(item.clip_time)}`
+  }
+  if (burstCount !== undefined && burstCount > 1) return `${burstCount} photos`
+  return null
+}
+
 function GalleryCell({
   item,
   onClick,
@@ -120,6 +131,7 @@ function GalleryCell({
   burstCount,
 }: GalleryCellProps) {
   const badgeColor = confidenceColor(item.top_label, item.top_confidence)
+  const corner = cornerLabel(item, burstCount)
   const confText =
     item.top_confidence !== null ? `${Math.round(item.top_confidence * 100)}%` : '—'
 
@@ -140,7 +152,13 @@ function GalleryCell({
       }`}
       style={{ width: CELL_SIZE, height: CELL_SIZE, flexShrink: 0 }}
       aria-pressed={selectionMode ? selected : undefined}
-      aria-label={burstCount && burstCount > 1 ? `Burst of ${burstCount} photos, ${item.top_label ?? 'unknown'}` : undefined}
+      aria-label={
+        item.clip_name && burstCount !== undefined
+          ? `Video clip ${item.clip_name}, ${item.top_label ?? 'unknown'}`
+          : burstCount && burstCount > 1
+            ? `Burst of ${burstCount} photos, ${item.top_label ?? 'unknown'}`
+            : undefined
+      }
     >
       {item.thumbnail_url ? (
         <img
@@ -168,14 +186,14 @@ function GalleryCell({
         </div>
       )}
 
-      {/* burst size */}
-      {burstCount !== undefined && burstCount > 1 && (
+      {/* burst or clip size, or the frame's place in its video clip */}
+      {corner && (
         <div
           className={`absolute top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white ${
             selectionMode ? 'left-8' : 'left-1.5'
           }`}
         >
-          {burstCount} photos
+          {corner}
         </div>
       )}
 
