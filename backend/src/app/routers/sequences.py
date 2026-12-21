@@ -17,12 +17,20 @@ from app.services.sequences import (
 router = APIRouter(prefix="/api", tags=["sequences"])
 
 
+NOT_ANIMAL = ("blank", "human", "vehicle")
+
+
+def _common(label: str) -> str:
+    """Common name of a SpeciesNet label ("uuid;class;...;leopard" or plain "leopard")."""
+    return label.rsplit(";", 1)[-1].strip().lower()
+
+
 def _summary_label(rows: list[dict[str, object]]) -> tuple[str | None, float | None]:
     """Most common top label in a sequence, ignoring blanks while any animal is seen."""
     labels = [r["top_label"] for r in rows if isinstance(r["top_label"], str)]
     if not labels:
         return None, None
-    animals = [lb for lb in labels if lb not in ("blank", "human", "vehicle")]
+    animals = [lb for lb in labels if _common(lb) not in NOT_ANIMAL]
     pool = animals or labels
     counts = Counter(pool)
     best_conf: dict[str, float] = {}

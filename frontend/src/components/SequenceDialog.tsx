@@ -34,6 +34,13 @@ function timeRange(seq: SequenceRead): string {
   return `${day}, ${from} to ${new Date(seq.end).toLocaleTimeString()}`
 }
 
+const NOT_ANIMAL = new Set(['blank', 'human', 'vehicle'])
+
+/** Common name of a SpeciesNet label ("uuid;class;...;leopard" or plain "leopard"). */
+function commonName(label: string | null): string {
+  return (label ?? '').split(';').pop()!.trim().toLowerCase()
+}
+
 /** Review every photo in a burst at once. */
 export function SequenceDialog({ collectionId, sequence, onClose, onOpenItem }: Props) {
   const queryClient = useQueryClient()
@@ -47,9 +54,17 @@ export function SequenceDialog({ collectionId, sequence, onClose, onOpenItem }: 
     enabled: sequence !== null,
   })
 
+  // A species override goes to the animal photos only, so empty frames at the
+  // start or end of a burst are not exported as sightings. A burst with no
+  // animal photo at all takes the override on every photo.
+  const items = sequence?.items ?? []
+  const animalItems = items.filter((i) => !NOT_ANIMAL.has(commonName(i.top_label)))
+  const overrideItems = animalItems.length > 0 ? animalItems : items
+  const keptCount = items.length - overrideItems.length
+
   const mutation = useMutation({
     mutationFn: (status: ReviewStatus) =>
-      batchReview(sequence?.items.map((i) => i.id) ?? [], {
+      batchReview((status === 'overridden' ? overrideItems : items).map((i) => i.id), {
         status,
         override_label: status === 'overridden' ? species.trim() : undefined,
         reviewer_name: reviewerName || undefined,
@@ -84,7 +99,7 @@ export function SequenceDialog({ collectionId, sequence, onClose, onOpenItem }: 
               </DialogTitle>
               <DialogDescription>
                 Camera {sequence.camera === '.' ? '(top folder)' : sequence.camera},{' '}
-                {timeRange(sequence)}. Your choice below applies to every photo in the burst.
+                {timeRange(sequence)}. Approve and Flag apply to every photo in the burst.
               </DialogDescription>
             </DialogHeader>
 
@@ -133,7 +148,9 @@ export function SequenceDialog({ collectionId, sequence, onClose, onOpenItem }: 
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor={`${listId}-species`}>Set one species for the whole burst</Label>
+              <Label htmlFor={`${listId}-species`}>
+                {keptCount > 0 ? 'Set one species for the animal photos' : 'Set one species for the whole burst'}
+              </Label>
               <div className="flex gap-2">
                 <Input
                   id={`${listId}-species`}
@@ -153,9 +170,15 @@ export function SequenceDialog({ collectionId, sequence, onClose, onOpenItem }: 
                   onClick={() => mutation.mutate('overridden')}
                 >
                   <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Apply to all
+                  Apply to {overrideItems.length}
                 </Button>
               </div>
+              {keptCount > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {keptCount} blank, human or vehicle photo{keptCount !== 1 ? 's keep their' : ' keeps its'} own
+                  label.
+                </p>
+              )}
             </div>
 
             {mutation.isError && (

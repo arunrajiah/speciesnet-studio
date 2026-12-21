@@ -10,7 +10,7 @@ from app.models.collection import Collection
 from app.models.item import Item
 from app.models.prediction import Prediction
 from app.models.review import ReviewRecord, ReviewStatus
-from app.routers.sequences import list_sequences
+from app.routers.sequences import _summary_label, list_sequences
 from app.services.sequences import Frame, camera_of, group_sequences
 
 T0 = datetime(2026, 3, 1, 6, 0, 0)
@@ -182,3 +182,15 @@ def test_list_sequences_empty_collection(session: Session) -> None:
     session.refresh(col)
     assert col.id is not None
     assert list_sequences(collection_id=col.id, session=session) == []
+
+
+def test_summary_label_reads_full_speciesnet_labels() -> None:
+    blank = "f3f4;;;;;;blank"
+    leopard = "a1b2;mammalia;carnivora;felidae;panthera;pardus;leopard"
+    rows: list[dict[str, object]] = [
+        {"top_label": blank, "top_confidence": 0.97},
+        {"top_label": blank, "top_confidence": 0.96},
+        {"top_label": blank, "top_confidence": 0.95},
+        {"top_label": leopard, "top_confidence": 0.80},
+    ]
+    assert _summary_label(rows) == (leopard, 0.80)
