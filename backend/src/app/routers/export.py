@@ -9,7 +9,13 @@ from sqlmodel import Session
 from app.db import get_session
 from app.models.collection import Collection
 from app.services import settings as saved
-from app.services.camtrap_dp import CamtrapOptions, NothingToExport, build_package, to_zip
+from app.services.camtrap_dp import (
+    LICENSES,
+    CamtrapOptions,
+    NothingToExport,
+    build_package,
+    to_zip,
+)
 from app.services.exporters import export_csv, export_json, export_wildlife_insights
 from app.services.wdx import WdxOptions, build_events, send, to_ndjson
 
@@ -26,6 +32,7 @@ def export_collection(
     utc_offset: str | None = None,
     reviewed_only: bool = True,
     contributor: str | None = None,
+    license: str | None = None,
     session: Session = Depends(get_session),
 ) -> Response:
     """Export collection results.
@@ -39,7 +46,8 @@ def export_collection(
       (default true) leaves out images nobody has reviewed.
     - ``camtrap-dp`` - a Camtrap DP 1.0.1 data package (zip) for GBIF and other biodiversity
       databases. Takes the same location, clock and ``reviewed_only`` options as ``wdx``;
-      ``contributor`` names the person or organisation publishing it.
+      ``contributor`` names the person or organisation publishing it and ``license``
+      (CC0-1.0, CC-BY-4.0 or CC-BY-NC-4.0) is the data licence.
     """
     collection = session.get(Collection, collection_id)
     if collection is None:
@@ -65,6 +73,10 @@ def export_collection(
         filename = f"collection_{collection_id}.wdx.ndjson"
     elif format == "camtrap-dp":
         opt = _options(latitude, longitude, round_coords, utc_offset, reviewed_only)
+        if license is not None and license not in LICENSES:
+            raise HTTPException(
+                status_code=400, detail=f"license must be one of {', '.join(LICENSES)}"
+            )
         try:
             descriptor, tables, skipped = build_package(
                 session,
@@ -76,6 +88,7 @@ def export_collection(
                     utc_offset=opt.utc_offset,
                     reviewed_only=opt.reviewed_only,
                     contributor=contributor,
+                    license=license,
                 ),
             )
         except NothingToExport as e:

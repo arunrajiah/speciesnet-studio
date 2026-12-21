@@ -7,7 +7,12 @@ export interface WdxParams {
   reviewedOnly: boolean
   /** Camtrap DP only: the person or organisation publishing the package. */
   contributor?: string
+  /** Camtrap DP only: data licence, an SPDX id GBIF accepts. */
+  license?: CamtrapLicense
 }
+
+export type CamtrapLicense = 'CC0-1.0' | 'CC-BY-4.0' | 'CC-BY-NC-4.0'
+
 
 function wdxQuery(p: WdxParams): string {
   const q = new URLSearchParams({ reviewed_only: String(p.reviewedOnly) })
@@ -15,6 +20,7 @@ function wdxQuery(p: WdxParams): string {
   if (p.longitude !== undefined) q.set('longitude', String(p.longitude))
   if (p.utcOffset) q.set('utc_offset', p.utcOffset)
   if (p.contributor) q.set('contributor', p.contributor)
+  if (p.license) q.set('license', p.license)
   return `&${q}`
 }
 

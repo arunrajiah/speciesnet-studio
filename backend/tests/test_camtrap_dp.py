@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import re
 import zipfile
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -26,6 +27,7 @@ from app.services.camtrap_dp import (
     PROFILE,
     CamtrapOptions,
     NothingToExport,
+    _relative_path,
     build_package,
     classify,
     to_zip,
@@ -311,3 +313,46 @@ def test_export_endpoint(client_and_session: tuple[TestClient, Session]) -> None
         f"/api/collections/{col_id}/export", params={"format": "camtrap-dp", "round_coords": 9}
     )
     assert empty.status_code == 400
+
+
+def test_relative_path_matches_the_profile() -> None:
+    pattern = re.compile(r"^(?=^[^./~])(^((?!\.{2}).)*$).*$")  # media.filePath, 1.0.1
+    root = "/data/kabini"
+    cases = {
+        "/data/kabini/cam1/IMG_1.JPG": "cam1/IMG_1.JPG",
+        "/data/kabini/.cam1/IMG_1.JPG": "cam1/IMG_1.JPG",
+        "/data/kabini/~cam/IMG_1.JPG": "cam/IMG_1.JPG",
+        "/data/kabini/cam2/img..1.jpg": "cam2/img.1.jpg",
+        "/elsewhere/IMG_9.JPG": "IMG_9.JPG",
+        "/data/kabini/../x/.IMG.JPG": "IMG.JPG",
+    }
+    for path, want in cases.items():
+        got = _relative_path(path, root)
+        assert got == want, path
+        assert pattern.match(got), got
+
+
+def test_license(session: Session) -> None:
+    col_id = _seed(session)
+    descriptor, _, _ = build_package(session, col_id, _opt())
+    assert "licenses" not in descriptor
+    descriptor, _, _ = build_package(session, col_id, _opt(license="CC0-1.0"))
+    assert descriptor["licenses"] == [
+        {
+            "name": "CC0-1.0",
+            "path": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "scope": "data",
+        }
+    ]
+
+
+def test_export_endpoint_rejects_unknown_license(
+    client_and_session: tuple[TestClient, Session],
+) -> None:
+    c, s = client_and_session
+    col_id = _seed(s)
+    res = c.get(
+        f"/api/collections/{col_id}/export",
+        params={"format": "camtrap-dp", "latitude": 11.9, "longitude": 76.2, "license": "MIT"},
+    )
+    assert res.status_code == 400

@@ -1,6 +1,6 @@
 import { Download, Send } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { ExportFormat, SendResult } from '../api/export'
+import type { CamtrapLicense, ExportFormat, SendResult } from '../api/export'
 import { sendToWildNetwork, takesLocation, triggerDownload } from '../api/export'
 import type { WildNetworkSettings } from '../api/settings'
 import { getWildNetworkSettings, saveWildNetworkSettings } from '../api/settings'
@@ -39,6 +39,7 @@ export function ExportDialog({ collectionId, collectionName }: ExportDialogProps
   const [reviewerName] = useReviewerName()
   const [contributorEdit, setContributor] = useState<string | null>(null)
   const contributor = contributorEdit ?? reviewerName
+  const [license, setLicense] = useState<CamtrapLicense>('CC-BY-4.0')
 
   // Saved defaults fill the form, so sending is one click after the first time.
   useEffect(() => {
@@ -68,6 +69,7 @@ export function ExportDialog({ collectionId, collectionName }: ExportDialogProps
     utcOffset: utcOffset.trim() || undefined,
     reviewedOnly,
     contributor: format === 'camtrap-dp' ? contributor.trim() || undefined : undefined,
+    license: format === 'camtrap-dp' ? license : undefined,
   })
 
   const handleSend = async () => {
@@ -254,8 +256,16 @@ export function ExportDialog({ collectionId, collectionName }: ExportDialogProps
                 Published by (person or organisation)
                 <input value={contributor} onChange={(e) => setContributor(e.target.value)} placeholder="Your name or team" className="rounded-md border px-2 py-1" />
               </label>
+              <label className="col-span-2 flex flex-col gap-1">
+                Licence for the data
+                <select value={license} onChange={(e) => setLicense(e.target.value as CamtrapLicense)} className="rounded-md border px-2 py-1">
+                  <option value="CC-BY-4.0">CC BY 4.0 (credit required)</option>
+                  <option value="CC0-1.0">CC0 (no rights reserved)</option>
+                  <option value="CC-BY-NC-4.0">CC BY-NC 4.0 (credit, non-commercial)</option>
+                </select>
+              </label>
               <p className="col-span-2 text-xs text-muted-foreground">
-                Before publishing to GBIF, check the project details in datapackage.json (sampling design, licence)
+                Before publishing to GBIF, check the project details in datapackage.json (sampling design)
                 and add the images or a link to them.
               </p>
             </div>

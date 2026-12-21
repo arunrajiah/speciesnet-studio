@@ -133,7 +133,16 @@ class CamtrapOptions:
     utc_offset: str | None = None  # camera clock offset such as "+05:30"; default: this machine's
     reviewed_only: bool = True
     contributor: str | None = None  # person or organisation publishing the package
+    license: str | None = None  # one of LICENSES; GBIF asks for one before publishing
     created: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+
+# Licences GBIF accepts for occurrence data, as SPDX ids with their legal text.
+LICENSES = {
+    "CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/",
+    "CC-BY-NC-4.0": "https://creativecommons.org/licenses/by-nc/4.0/",
+}
 
 
 def classify(label: str | None) -> tuple[str, dict[str, str] | None]:
@@ -162,14 +171,20 @@ def _stamp(value: datetime, tz: timezone) -> str:
 
 
 def _relative_path(path: str, root: str) -> str:
-    """Path of the image inside the collection folder, as Camtrap DP wants it (no leading . / ~)."""
+    """Path of the image inside the collection folder, as Camtrap DP allows it.
+
+    The profile's filePath pattern forbids a leading ".", "/" or "~" and ".." anywhere,
+    so those are trimmed or collapsed; such paths then differ from the folder on disk.
+    """
     p, r = PurePath(path), PurePath(root)
     try:
         rel = p.relative_to(r).as_posix()
     except ValueError:
         rel = p.name
-    rel = rel.lstrip("./~")
-    return rel if rel and ".." not in rel else p.name
+    if ".." in rel.split("/"):
+        rel = p.name
+    rel = re.sub(r"\.{2,}", ".", rel).lstrip("./~")
+    return rel or "unnamed"
 
 
 def _camera(path: str, root: str) -> str:
@@ -409,6 +424,11 @@ def _descriptor(
         "title": col.name,
         "description": description,
         "contributors": contributors,
+        **(
+            {"licenses": [{"name": opt.license, "path": LICENSES[opt.license], "scope": "data"}]}
+            if opt.license
+            else {}
+        ),
         "sources": [
             {
                 "title": "SpeciesNet Studio",
