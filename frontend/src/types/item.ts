@@ -7,8 +7,23 @@ export interface ItemRead {
   top_label: string | null
   top_confidence: number | null
   review_status: ReviewStatus
+  captured_at: string | null
   latitude: number | null
   longitude: number | null
+}
+
+/** Photos from one camera taken close together, reviewed as one burst. */
+export interface SequenceRead {
+  id: string
+  camera: string
+  start: string | null
+  end: string | null
+  item_count: number
+  top_label: string | null
+  top_confidence: number | null
+  review_status: ReviewStatus | 'mixed'
+  cover_id: number
+  items: ItemRead[]
 }
 
 export interface PredictionDetail {

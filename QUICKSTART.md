@@ -105,6 +105,17 @@ Click **Run inference** in the collection header. A progress dialog streams live
 
 Click **Select** in the gallery header to enter selection mode. Click thumbnails to select them (checkboxes appear), then **Approve all** or **Flag all** from the toolbar. Useful for bulk-confirming a high-confidence species sweep.
 
+### Review a burst at once
+
+Camera traps often take several photos each time an animal walks past. Click **Bursts** in the gallery header to group photos from the same camera folder that were taken close together. Each burst shows as one thumbnail with its photo count and most likely species.
+
+- Click a burst to see all its photos, then **Approve all**, **Flag all**, or type a species and **Apply to all**.
+- The menu next to **Bursts** sets how long a pause starts a new burst (30 s to 5 min, 1 min by default).
+- Filters still work. A burst is shown whole when any of its photos matches.
+- In selection mode, selecting a burst selects every photo in it.
+
+Photos without a capture time can't be grouped, so each one shows on its own.
+
 ### Export results
 
 Click **Export** → choose **CSV** (one row per image, spreadsheet-compatible) or **JSON** (full prediction + review detail). The downloaded file includes filename, top label, confidence, review status, override label, reviewer note, and reviewer name.
