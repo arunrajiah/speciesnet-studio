@@ -2,13 +2,20 @@ import re
 import urllib.error
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from pydantic import BaseModel
 from sqlmodel import Session
 
 from app.db import get_session
 from app.models.collection import Collection
 from app.services import settings as saved
+from app.services.camtrap_dp import (
+    LICENSES,
+    CamtrapOptions,
+    NothingToExport,
+    build_package,
+    to_zip,
+)
 from app.services.exporters import export_csv, export_json, export_wildlife_insights
 from app.services.wdx import WdxOptions, build_events, send, to_ndjson
 
@@ -24,8 +31,10 @@ def export_collection(
     round_coords: int = 2,
     utc_offset: str | None = None,
     reviewed_only: bool = True,
+    contributor: str | None = None,
+    license: str | None = None,
     session: Session = Depends(get_session),
-) -> PlainTextResponse:
+) -> Response:
     """Export collection results.
 
     Supported formats:
@@ -35,6 +44,10 @@ def export_collection(
     - ``wdx`` — WDX 0.2 events as NDJSON, for Wildlife Network or any WDX endpoint.
       ``latitude``/``longitude`` are used for images without GPS; ``reviewed_only``
       (default true) leaves out images nobody has reviewed.
+    - ``camtrap-dp`` - a Camtrap DP 1.0.1 data package (zip) for GBIF and other biodiversity
+      databases. Takes the same location, clock and ``reviewed_only`` options as ``wdx``;
+      ``contributor`` names the person or organisation publishing it and ``license``
+      (CC0-1.0, CC-BY-4.0 or CC-BY-NC-4.0) is the data licence.
     """
     collection = session.get(Collection, collection_id)
     if collection is None:
@@ -58,9 +71,41 @@ def export_collection(
         content = to_ndjson(events)
         media_type = "application/x-ndjson"
         filename = f"collection_{collection_id}.wdx.ndjson"
+    elif format == "camtrap-dp":
+        opt = _options(latitude, longitude, round_coords, utc_offset, reviewed_only)
+        if license is not None and license not in LICENSES:
+            raise HTTPException(
+                status_code=400, detail=f"license must be one of {', '.join(LICENSES)}"
+            )
+        try:
+            descriptor, tables, skipped = build_package(
+                session,
+                collection_id,
+                CamtrapOptions(
+                    latitude=opt.latitude,
+                    longitude=opt.longitude,
+                    round_coords=opt.round_coords,
+                    utc_offset=opt.utc_offset,
+                    reviewed_only=opt.reviewed_only,
+                    contributor=contributor,
+                    license=license,
+                ),
+            )
+        except NothingToExport as e:
+            raise HTTPException(status_code=400, detail=f"Nothing to export: {e}") from e
+        filename = f"collection_{collection_id}_camtrap_dp.zip"
+        return Response(
+            content=to_zip(descriptor, tables),
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-Export-Skipped": ",".join(f"{k}={n}" for k, n in skipped.items()),
+            },
+        )
     else:
         raise HTTPException(
-            status_code=400, detail="format must be 'csv', 'json', 'wi-csv' or 'wdx'"
+            status_code=400,
+            detail="format must be 'csv', 'json', 'wi-csv', 'wdx' or 'camtrap-dp'",
         )
 
     return PlainTextResponse(

@@ -1,9 +1,10 @@
 import { Download, Send } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { ExportFormat, SendResult } from '../api/export'
-import { sendToWildNetwork, triggerDownload } from '../api/export'
+import type { CamtrapLicense, ExportFormat, SendResult } from '../api/export'
+import { sendToWildNetwork, takesLocation, triggerDownload } from '../api/export'
 import type { WildNetworkSettings } from '../api/settings'
 import { getWildNetworkSettings, saveWildNetworkSettings } from '../api/settings'
+import { useReviewerName } from '../hooks/useReviewerName'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -34,6 +35,11 @@ export function ExportDialog({ collectionId, collectionName }: ExportDialogProps
   const [sent, setSent] = useState<SendResult | null>(null)
   const [saved, setSaved] = useState<WildNetworkSettings | null>(null)
   const [remember, setRemember] = useState(true)
+  // Camtrap DP: who publishes the package. Starts as the reviewer's name.
+  const [reviewerName] = useReviewerName()
+  const [contributorEdit, setContributor] = useState<string | null>(null)
+  const contributor = contributorEdit ?? reviewerName
+  const [license, setLicense] = useState<CamtrapLicense>('CC-BY-4.0')
 
   // Saved defaults fill the form, so sending is one click after the first time.
   useEffect(() => {
@@ -62,6 +68,8 @@ export function ExportDialog({ collectionId, collectionName }: ExportDialogProps
     longitude: lon.trim() ? Number(lon) : undefined,
     utcOffset: utcOffset.trim() || undefined,
     reviewedOnly,
+    contributor: format === 'camtrap-dp' ? contributor.trim() || undefined : undefined,
+    license: format === 'camtrap-dp' ? license : undefined,
   })
 
   const handleSend = async () => {
@@ -93,7 +101,7 @@ export function ExportDialog({ collectionId, collectionName }: ExportDialogProps
     setLoading(true)
     setError(null)
     try {
-      await triggerDownload(collectionId, format, format === 'wdx' ? wdxParams() : undefined)
+      await triggerDownload(collectionId, format, takesLocation(format) ? wdxParams() : undefined)
       setOpen(false)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Export failed')
@@ -102,7 +110,29 @@ export function ExportDialog({ collectionId, collectionName }: ExportDialogProps
     }
   }
 
-  const ext = format === 'json' ? 'json' : format === 'wdx' ? 'ndjson' : 'csv'
+  const ext = format === 'json' ? 'json' : format === 'wdx' ? 'ndjson' : format === 'camtrap-dp' ? 'zip' : 'csv'
+
+  // Shared by the Wildlife Network and Camtrap DP tabs.
+  const locationFields = (
+    <>
+      <label className="flex flex-col gap-1">
+        Latitude (images without GPS)
+        <input value={lat} onChange={(e) => setLat(e.target.value)} inputMode="decimal" placeholder="11.58" className="rounded-md border px-2 py-1" />
+      </label>
+      <label className="flex flex-col gap-1">
+        Longitude
+        <input value={lon} onChange={(e) => setLon(e.target.value)} inputMode="decimal" placeholder="76.54" className="rounded-md border px-2 py-1" />
+      </label>
+      <label className="flex flex-col gap-1">
+        Camera clock offset from UTC
+        <input value={utcOffset} onChange={(e) => setUtcOffset(e.target.value)} placeholder="+05:30" className="rounded-md border px-2 py-1" />
+      </label>
+      <label className="flex items-center gap-2 self-end pb-1">
+        <input type="checkbox" checked={reviewedOnly} onChange={(e) => setReviewedOnly(e.target.checked)} />
+        Reviewed images only
+      </label>
+    </>
+  )
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -118,11 +148,12 @@ export function ExportDialog({ collectionId, collectionName }: ExportDialogProps
         </DialogHeader>
 
         <Tabs value={format} onValueChange={(v) => setFormat(v as ExportFormat)}>
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="csv" className="flex-1">CSV</TabsTrigger>
             <TabsTrigger value="json" className="flex-1">JSON</TabsTrigger>
             <TabsTrigger value="wi-csv" className="flex-1">Wildlife Insights</TabsTrigger>
             <TabsTrigger value="wdx" className="flex-1">Wildlife Network</TabsTrigger>
+            <TabsTrigger value="camtrap-dp" className="flex-1">Camtrap DP</TabsTrigger>
           </TabsList>
           <TabsContent value="csv">
             <p className="text-sm text-muted-foreground mt-2">
@@ -166,22 +197,7 @@ export function ExportDialog({ collectionId, collectionName }: ExportDialogProps
               human and vehicle images are never included.
             </p>
             <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 text-sm">
-              <label className="flex flex-col gap-1">
-                Latitude (images without GPS)
-                <input value={lat} onChange={(e) => setLat(e.target.value)} inputMode="decimal" placeholder="11.58" className="rounded-md border px-2 py-1" />
-              </label>
-              <label className="flex flex-col gap-1">
-                Longitude
-                <input value={lon} onChange={(e) => setLon(e.target.value)} inputMode="decimal" placeholder="76.54" className="rounded-md border px-2 py-1" />
-              </label>
-              <label className="flex flex-col gap-1">
-                Camera clock offset from UTC
-                <input value={utcOffset} onChange={(e) => setUtcOffset(e.target.value)} placeholder="+05:30" className="rounded-md border px-2 py-1" />
-              </label>
-              <label className="flex items-center gap-2 self-end pb-1">
-                <input type="checkbox" checked={reviewedOnly} onChange={(e) => setReviewedOnly(e.target.checked)} />
-                Reviewed images only
-              </label>
+              {locationFields}
               <label className="col-span-2 flex flex-col gap-1">
                 {saved?.has_api_key ? 'Wildlife Network API key (saved; type a new one to replace it)' : 'Wildlife Network API key'}
                 <input value={apiKey} onChange={(e) => setApiKey(e.target.value)} type="password" autoComplete="off" placeholder={saved?.has_api_key ? 'Saved key in use' : 'wn_...'} className="rounded-md border px-2 py-1" />
@@ -222,6 +238,37 @@ export function ExportDialog({ collectionId, collectionName }: ExportDialogProps
                   ` Skipped: ${Object.entries(sent.skipped).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k.replaceAll('_', ' ')}`).join(', ')}.`}
               </p>
             )}
+          </TabsContent>
+          <TabsContent value="camtrap-dp">
+            <p className="text-sm text-muted-foreground mt-2">
+              A{' '}
+              <a href="https://camtrap-dp.tdwg.org" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                Camtrap DP
+              </a>{' '}
+              data package (zip), the camera-trap standard that GBIF and other biodiversity databases read. One
+              deployment per camera folder, one row per image, and one observation per image: reviewed images as your
+              identification, the rest as SpeciesNet's. Images are not copied into the zip, and locations are rounded
+              to about 1 km.
+            </p>
+            <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 text-sm">
+              {locationFields}
+              <label className="col-span-2 flex flex-col gap-1">
+                Published by (person or organisation)
+                <input value={contributor} onChange={(e) => setContributor(e.target.value)} placeholder="Your name or team" className="rounded-md border px-2 py-1" />
+              </label>
+              <label className="col-span-2 flex flex-col gap-1">
+                Licence for the data
+                <select value={license} onChange={(e) => setLicense(e.target.value as CamtrapLicense)} className="rounded-md border px-2 py-1">
+                  <option value="CC-BY-4.0">CC BY 4.0 (credit required)</option>
+                  <option value="CC0-1.0">CC0 (no rights reserved)</option>
+                  <option value="CC-BY-NC-4.0">CC BY-NC 4.0 (credit, non-commercial)</option>
+                </select>
+              </label>
+              <p className="col-span-2 text-xs text-muted-foreground">
+                Before publishing to GBIF, check the project details in datapackage.json (sampling design)
+                and add the images or a link to them.
+              </p>
+            </div>
           </TabsContent>
         </Tabs>
 
