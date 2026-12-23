@@ -18,6 +18,7 @@ from .routers import stats as stats_router
 
 THUMBS_DIR = os.environ.get("THUMBS_DIR", "./data/thumbs")
 IMAGES_DIR = os.environ.get("IMAGES_DIR", "./data/images")
+FRAMES_DIR = os.environ.get("FRAMES_DIR", "./data/frames")
 
 
 @asynccontextmanager
@@ -26,6 +27,7 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
     init_db()
     os.makedirs(THUMBS_DIR, exist_ok=True)
     os.makedirs(IMAGES_DIR, exist_ok=True)
+    os.makedirs(FRAMES_DIR, exist_ok=True)
     yield
 
 
@@ -56,6 +58,8 @@ def create_app() -> FastAPI:
     # Serve thumbnails and full-res images as static files
     application.mount("/thumbs", StaticFiles(directory=THUMBS_DIR, check_dir=False), name="thumbs")
     application.mount("/images", StaticFiles(directory=IMAGES_DIR, check_dir=False), name="images")
+    # Still frames taken from video clips
+    application.mount("/frames", StaticFiles(directory=FRAMES_DIR, check_dir=False), name="frames")
 
     # In combined single-image deployments, serve the compiled frontend from STATIC_DIR
     static_dir = os.environ.get("STATIC_DIR")

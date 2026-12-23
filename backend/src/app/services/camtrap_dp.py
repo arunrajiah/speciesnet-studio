@@ -256,7 +256,9 @@ def build_package(
         if item.captured_at is None:
             skipped["no_time"] += 1
             continue
-        by_camera.setdefault(_camera(item.path, col.source_folder), []).append(item)
+        # A frame from a video clip belongs to the camera folder of its clip.
+        source_path = item.clip_path or item.path
+        by_camera.setdefault(_camera(source_path, col.source_folder), []).append(item)
 
     deployments: list[dict[str, object]] = []
     media: list[dict[str, object]] = []
@@ -320,6 +322,16 @@ def build_package(
                     "filePublic": False,
                     "fileName": item.filename,
                     "fileMediatype": _mediatype(item.filename),
+                    **(
+                        {
+                            "mediaComments": (
+                                f"Frame at {item.clip_time or 0:.1f} s of video clip "
+                                f"{_relative_path(item.clip_path, col.source_folder)}"
+                            )
+                        }
+                        if item.clip_path
+                        else {}
+                    ),
                 }
             )
             pred = top.get(item.id)  # type: ignore[arg-type]

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Camera-trap video**: MP4, MOV, AVI, MKV, M4V, MTS and WMV clips in a collection are turned into still frames (one every 2 seconds, at most 10 per clip, set with `VIDEO_FRAME_EVERY_SECONDS` and `VIDEO_MAX_FRAMES`). Frames go through the detector like photos, show where in the clip they were taken, and with **Bursts** on a whole clip is reviewed at once. Frames are stored in `FRAMES_DIR` and served at `/frames`. Needs ffmpeg, which is now in both Docker images.
+- Items carry `clip_name` and `clip_time`, and sequences carry `clip`, when they come from a video clip.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

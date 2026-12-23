@@ -126,7 +126,7 @@ export default function CollectionDetail() {
 
   const handleItemClick = (item: ItemRead) => {
     const seq = groupBursts ? bursts.byCover.get(item.id) : undefined
-    if (seq && seq.item_count > 1) {
+    if (seq && (seq.item_count > 1 || seq.clip)) {
       setOpenSequenceId(seq.id)
     } else {
       openItem(item.id)
@@ -244,7 +244,7 @@ export default function CollectionDetail() {
               variant={groupBursts ? 'secondary' : 'outline'}
               onClick={handleToggleBursts}
               aria-pressed={groupBursts}
-              title="Group photos from the same camera taken close together"
+              title="Group photos from the same camera taken close together, and frames from the same video clip"
             >
               <Layers className="mr-2 h-4 w-4" aria-hidden="true" />
               Bursts

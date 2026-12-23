@@ -356,3 +356,29 @@ def test_export_endpoint_rejects_unknown_license(
         params={"format": "camtrap-dp", "latitude": 11.9, "longitude": 76.2, "license": "MIT"},
     )
     assert res.status_code == 400
+
+
+def test_video_frames_belong_to_their_clips_camera(session: Session) -> None:
+    """A frame from a clip is filed under the clip's camera folder, with a note."""
+    col_id = _seed(session)
+    frame = Item(
+        collection_id=col_id,
+        filename="CLIP0001_abcd1234_f01.jpg",
+        path=f"/data/frames/{col_id}/CLIP0001_abcd1234_f01.jpg",
+        captured_at=datetime(2026, 9, 16, 6, 0, 1),
+        clip_path="/data/kabini/cam09/CLIP0001.AVI",
+        clip_time=1.0,
+    )
+    session.add(frame)
+    session.commit()
+    session.refresh(frame)
+    session.add(Prediction(item_id=frame.id, label=LEOPARD, confidence=0.9))
+    session.add(ReviewRecord(item_id=frame.id, status=ReviewStatus.confirmed))
+    session.commit()
+
+    _, tables, _ = build_package(session, col_id, _opt())
+    row = next(m for m in tables["media"] if m["fileName"] == frame.filename)
+    deployment = next(d for d in tables["deployments"] if d["deploymentID"] == row["deploymentID"])
+    assert deployment["locationName"] == "cam09"
+    assert row["filePath"] == frame.filename
+    assert row["mediaComments"] == "Frame at 1.0 s of video clip cam09/CLIP0001.AVI"

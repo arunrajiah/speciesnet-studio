@@ -116,6 +116,18 @@ Camera traps often take several photos each time an animal walks past. Click **B
 
 Photos without a capture time can't be grouped, so each one shows on its own.
 
+### Video clips
+
+Studio also reads camera-trap video (MP4, MOV, AVI, MKV, M4V, MTS and WMV). When a collection is loaded, each clip is turned into a few still frames, one every 2 seconds and at most 10 per clip, spread over the whole clip. The frames are run through the detector and reviewed like photos.
+
+- In the gallery each frame shows **Video** and how far into the clip it was taken.
+- With **Bursts** on, each clip shows as one thumbnail. Click it to see its frames, then **Approve all**, **Flag all**, or set one species for the clip.
+- Frames get their capture time from the clip's recording time, when the camera saved one.
+
+Reading video needs `ffmpeg` and `ffprobe`. They're already in the Docker images. For local development, install them with your package manager (for example `brew install ffmpeg` or `sudo apt install ffmpeg`). Without them, clips are skipped and the log says so.
+
+Set `VIDEO_FRAME_EVERY_SECONDS` and `VIDEO_MAX_FRAMES` to change how many frames are taken. Frames are stored in `FRAMES_DIR` (`./data/frames` by default).
+
 ### Export results
 
 Click **Export** → choose **CSV** (one row per image, spreadsheet-compatible) or **JSON** (full prediction + review detail). The downloaded file includes filename, top label, confidence, review status, override label, reviewer note, and reviewer name.

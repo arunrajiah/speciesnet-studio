@@ -147,8 +147,10 @@ def export_wildlife_insights(session: Session, collection_id: int, project_name:
         is_blank = effective_label in _BLANK_LABELS if effective_label else True
         is_human = effective_label == "human" if effective_label else False
 
-        # Derive camera_id from the immediate parent directory of the file
-        camera_id = os.path.basename(os.path.dirname(item.path)) if item.path else ""
+        # Derive camera_id from the immediate parent directory of the file, or of the
+        # video clip a frame was taken from
+        source_path = item.clip_path or item.path
+        camera_id = os.path.basename(os.path.dirname(source_path)) if source_path else ""
         deployment_id = f"{project_name}-{camera_id}" if camera_id else project_name
 
         writer.writerow(

@@ -8,6 +8,9 @@ A camera is the folder an image sits in, relative to the collection's source fol
 Within a camera, photos are sorted by capture time and a new sequence starts whenever
 the gap to the previous photo is longer than ``gap_seconds``. Photos without a capture
 time cannot be grouped, so each one becomes a sequence of its own.
+
+Frames taken from a video clip always form one sequence per clip, in clip order,
+whatever their capture times, so a clip can be reviewed in one go.
 """
 
 from collections.abc import Iterable
@@ -26,6 +29,8 @@ class Frame:
     item_id: int
     path: str
     captured_at: datetime | None
+    clip_path: str | None = None
+    clip_time: float | None = None
 
 
 @dataclass
@@ -34,6 +39,7 @@ class Sequence:
 
     camera: str
     frames: list[Frame] = field(default_factory=list)
+    clip_path: str | None = None
 
     @property
     def id(self) -> str:
@@ -79,10 +85,21 @@ def group_sequences(
 ) -> list[Sequence]:
     """Group *frames* into sequences, ordered by start time and then camera."""
     by_camera: dict[str, list[Frame]] = {}
+    by_clip: dict[str, list[Frame]] = {}
     for frame in frames:
-        by_camera.setdefault(camera_of(frame.path, source_folder), []).append(frame)
+        if frame.clip_path:
+            by_clip.setdefault(frame.clip_path, []).append(frame)
+        else:
+            by_camera.setdefault(camera_of(frame.path, source_folder), []).append(frame)
 
     sequences: list[Sequence] = []
+    for clip_path, clip_frames in by_clip.items():
+        ordered = sorted(clip_frames, key=lambda f: (f.clip_time or 0.0, f.item_id))
+        sequences.append(
+            Sequence(
+                camera=camera_of(clip_path, source_folder), frames=ordered, clip_path=clip_path
+            )
+        )
     for camera, cam_frames in by_camera.items():
         dated = sorted(
             (f for f in cam_frames if f.captured_at is not None),

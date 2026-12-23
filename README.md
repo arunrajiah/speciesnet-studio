@@ -36,6 +36,7 @@ Camera trap programs routinely produce millions of images per season. Google's S
 
 ### Ingest
 - Point Studio at any local folder; it walks subdirectories and imports every JPG, PNG, and TIF
+- **Camera-trap video:** MP4, MOV, AVI and other clips are turned into a few still frames each, which go through the detector and can be reviewed one clip at a time (needs ffmpeg, already in the Docker images)
 - EXIF datetime and GPS coordinates extracted automatically
 - 300 px thumbnails generated for fast gallery rendering
 
