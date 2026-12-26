@@ -10,7 +10,12 @@ from app.models.prediction import Prediction
 from app.models.review import ReviewRecord, ReviewStatus
 from app.repositories.collections import get_collection
 from app.repositories.reviews import upsert_review
-from app.services.results_parser import parse_predictions_json, persist_predictions
+from app.routers.inference import PREDICTIONS_DIR
+from app.services.results_parser import (
+    parse_predictions_json,
+    persist_predictions,
+    resolve_inside,
+)
 from app.services.wdx import schedule_auto_send
 
 router = APIRouter(prefix="/api", tags=["auto-review"])
@@ -48,7 +53,11 @@ def import_predictions(
 
     warnings: list[str] = []
     try:
-        parsed = parse_predictions_json(body.predictions_path)
+        path = resolve_inside(body.predictions_path, [collection.source_folder, PREDICTIONS_DIR])
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
+        parsed = parse_predictions_json(path)
     except FileNotFoundError as exc:
         raise HTTPException(
             status_code=422, detail=f"Predictions file not found: {body.predictions_path}"

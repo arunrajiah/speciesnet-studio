@@ -17,7 +17,7 @@ from app.services.camtrap_dp import (
     to_zip,
 )
 from app.services.exporters import export_csv, export_json, export_wildlife_insights
-from app.services.wdx import WdxOptions, build_events, send, to_ndjson
+from app.services.wdx import WdxOptions, build_events, check_endpoint, send, to_ndjson
 
 router = APIRouter(prefix="/api", tags=["export"])
 
@@ -174,8 +174,10 @@ def send_collection(
             status_code=400,
             detail="No Wildlife Network API key: add one in the Wildlife Network tab",
         )
-    if not endpoint.startswith(("https://", "http://localhost", "http://127.0.0.1")):
-        raise HTTPException(status_code=400, detail="endpoint must be https")
+    try:
+        endpoint = check_endpoint(endpoint, resolve=False)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
     opt = _options(
         body.latitude if body.latitude is not None else cfg.latitude,
         body.longitude if body.longitude is not None else cfg.longitude,
@@ -195,6 +197,8 @@ def send_collection(
             else f"endpoint answered HTTP {e.code}"
         )
         raise HTTPException(status_code=502, detail=detail) from e
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except (urllib.error.URLError, TimeoutError) as e:
         raise HTTPException(status_code=502, detail=f"could not reach the endpoint: {e}") from e
     return {"sent": len(events), "skipped": skipped, "result": result}

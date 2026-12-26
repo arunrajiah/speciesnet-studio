@@ -64,7 +64,8 @@ export function ImportPredictionsDialog({ collectionId }: Props) {
           <DialogTitle>Import predictions</DialogTitle>
           <DialogDescription>
             Load an existing SpeciesNet <code>predictions.json</code> file. Predictions will be
-            matched to images by filename — no re-running the model required.
+            matched to images by filename — no re-running the model required. The file must be
+            inside this collection&apos;s image folder or Studio&apos;s predictions folder.
           </DialogDescription>
         </DialogHeader>
 

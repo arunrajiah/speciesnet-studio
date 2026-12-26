@@ -23,6 +23,22 @@ class ParsedPrediction:
     raw: dict[str, object] = field(default_factory=dict)
 
 
+def resolve_inside(path: str, roots: list[str]) -> str:
+    """Return the real path of *path* if it lies inside one of *roots*, else raise ValueError.
+
+    Symlinks and ``..`` are resolved first, so a path cannot step out of the allowed folders.
+    """
+    real = os.path.realpath(path)
+    for root in roots:
+        base = os.path.realpath(root)
+        if real == base or real.startswith(base.rstrip(os.sep) + os.sep):
+            return real
+    raise ValueError(
+        "the predictions file must be inside the collection's image folder "
+        "or the Studio predictions folder"
+    )
+
+
 def parse_predictions_json(path: str) -> list[ParsedPrediction]:
     """Load *path* and return a flat list of ParsedPrediction objects.
 
