@@ -6,6 +6,7 @@ from sqlmodel import Session
 
 from app.db import get_session
 from app.services import settings as saved
+from app.services.wdx import check_endpoint
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -37,9 +38,10 @@ def put_wildnetwork(
     if "api_key" in fields:
         cfg.api_key = (body.api_key or "").strip() or None
     if "endpoint" in fields and body.endpoint:
-        if not body.endpoint.startswith(("https://", "http://localhost", "http://127.0.0.1")):
-            raise HTTPException(status_code=400, detail="endpoint must be https")
-        cfg.endpoint = body.endpoint
+        try:
+            cfg.endpoint = check_endpoint(body.endpoint, resolve=False)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
     if "latitude" in fields:
         if body.latitude is not None and not -90 <= body.latitude <= 90:
             raise HTTPException(status_code=400, detail="latitude out of range")

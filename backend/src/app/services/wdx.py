@@ -7,11 +7,14 @@ https://github.com/arunrajiah/wildlife-detection-exchange
 """
 
 import hashlib
+import ipaddress
 import json
+import socket
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
+from urllib.parse import urlsplit, urlunsplit
 
 from sqlmodel import Session, select
 
@@ -225,15 +228,77 @@ def to_ndjson(events: list[dict[str, object]]) -> str:
     return "".join(json.dumps(e, separators=(",", ":")) + "\n" for e in events)
 
 
+# Plain http and local addresses are only for a Wildlife Network server running on this
+# machine during development.
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects, so a checked endpoint cannot hand the request to another host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        raise urllib.error.HTTPError(
+            req.full_url, code, f"endpoint redirected to {newurl}; not followed", headers, fp
+        )
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
+def check_endpoint(endpoint: str, resolve: bool = True) -> str:
+    """Return *endpoint* if it is safe to POST to, else raise ValueError.
+
+    Allowed: https URLs whose host resolves only to public internet addresses, and
+    http or https to localhost for local development. Refused: other schemes, user info
+    in the URL, and hosts on private, loopback, link-local or cloud metadata addresses.
+    With ``resolve=False`` only the URL itself is checked (no DNS lookup).
+    """
+    try:
+        parts = urlsplit(endpoint.strip())
+        port = parts.port
+    except ValueError as e:
+        raise ValueError(f"endpoint is not a valid URL: {e}") from e
+    host = (parts.hostname or "").lower()
+    if parts.scheme not in ("https", "http") or not host:
+        raise ValueError("endpoint must be an https URL")
+    if parts.username is not None or parts.password is not None:
+        raise ValueError("endpoint must not contain a user name or password")
+    if host in LOCAL_HOSTS:
+        return urlunsplit(parts)
+    if parts.scheme != "https":
+        raise ValueError("endpoint must be https (plain http is only allowed for localhost)")
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        addresses = [literal]
+    elif resolve:
+        try:
+            infos = socket.getaddrinfo(host, port or 443, proto=socket.IPPROTO_TCP)
+        except OSError as e:
+            raise ValueError(f"could not look up the endpoint host {host}: {e}") from e
+        addresses = [ipaddress.ip_address(str(info[4][0]).split("%")[0]) for info in infos]
+    else:
+        addresses = []
+    for addr in addresses:
+        if not addr.is_global:
+            raise ValueError(
+                f"endpoint host {host} points to a private or local network address ({addr})"
+            )
+    return urlunsplit(parts)
+
+
 def send(
     events: list[dict[str, object]], endpoint: str, api_key: str, timeout: float = 60
 ) -> dict[str, object]:
     """POST events in batches to a WDX endpoint, e.g. Wildlife Network's /api/v1/events."""
+    url = check_endpoint(endpoint)
     counts = {"received": 0, "inserted": 0, "updated": 0, "rejected": 0}
     details: list[object] = []
     for i in range(0, len(events), BATCH):
         req = urllib.request.Request(
-            endpoint,
+            url,
             data=to_ndjson(events[i : i + BATCH]).encode(),
             method="POST",
             headers={
@@ -242,7 +307,7 @@ def send(
                 "user-agent": f"speciesnet-studio/{STUDIO_VERSION}",
             },
         )
-        with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (endpoint is chosen by the user)
+        with _opener.open(req, timeout=timeout) as r:  # noqa: S310 (checked by check_endpoint)
             res = json.loads(r.read())
         for k in counts:
             counts[k] += int(res.get(k, 0))

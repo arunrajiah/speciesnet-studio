@@ -160,7 +160,10 @@ def test_send_batches_and_sums(monkeypatch, session: Session) -> None:  # type: 
         assert all(json.loads(line)["wdx"] == "0.2" for line in lines)
         return Resp(len(lines))
 
-    monkeypatch.setattr(wdx.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(wdx._opener, "open", fake_urlopen)
+    monkeypatch.setattr(
+        wdx.socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("93.184.215.14", 443))]
+    )
     monkeypatch.setattr(wdx, "BATCH", 2)
     res = wdx.send(events, "https://example.org/api/v1/events", "wn_test")
     assert res["received"] == 3 and res["inserted"] == 3
